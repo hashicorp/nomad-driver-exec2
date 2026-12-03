@@ -2,7 +2,7 @@
 
 SECURITY:
 
-* deps: Update Nomad to drop `go-jose/v3` (CVE-2026-116585, CVE-2026-116586, CVE-2026-116587) and update `go.opentelemetry.io/otel` to v1.47.0 (CVE-2026-128085, CVE-2026-128086) [[GH-129](https://github.com/hashicorp/nomad-driver-exec2/pull/129)]
+* deps: Update `go.opentelemetry.io/otel` to v1.47.0 (CVE-2026-128085, CVE-2026-128086) [[GH-129](https://github.com/hashicorp/nomad-driver-exec2/pull/129)]
 
 IMPROVEMENTS:
 
