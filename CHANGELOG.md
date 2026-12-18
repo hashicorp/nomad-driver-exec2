@@ -1,5 +1,9 @@
 ## UNRELEASED
 
+BUG FIXES:
+
+* Fixed a bug where signalling a task (`nomad alloc signal`, or a template with `change_mode = "signal"`) killed the task's `unshare` wrapper: a root task was killed and restarted, and a non-root task kept running outside the driver while Nomad started another copy. Signals now go to the shim's process group only. [[GH-XXX](https://github.com/hashicorp/nomad-driver-exec2/pull/XXX)]
+
 SECURITY:
 
 * deps: Update `go.opentelemetry.io/otel` to v1.47.0 (CVE-2026-128085, CVE-2026-128086) [[GH-129](https://github.com/hashicorp/nomad-driver-exec2/pull/129)]

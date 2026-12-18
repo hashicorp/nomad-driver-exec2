@@ -74,6 +74,17 @@ func init() {
 			<-sigs // do nothing; stay alive
 		}()
 
+		// lead a process group of our own, which the task inherits: the
+		// driver signals this group, not the group of the unshare wrapper
+		// that started us. unshare handles no signals, so one meant for the
+		// task whose default action is to terminate (SIGHUP for a reload,
+		// say) would kill it, and the driver, which waits on unshare, would
+		// report the task dead while the task kept running.
+		if err := syscall.Setpgid(0, 0); err != nil {
+			subproc.Print("failed to create a process group: %v", err)
+			return subproc.ExitFailure
+		}
+
 		if len(os.Args) != 3 {
 			subproc.Print("exec2-shim requires exactly 1 argument (config path), got %d", len(os.Args)-2)
 			return ExitWrongArgs

@@ -6,6 +6,7 @@ package shim
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -100,6 +101,35 @@ func New(env *Environment, opts *Options, l hclog.Logger) ExecTwo {
 	}
 }
 
+const (
+	// how long Start waits for the shim to lead its own process group; it
+	// does so before anything else
+	shimGroupStartTimeout = 2 * time.Second
+
+	// a recovered task's shim has long been running
+	shimGroupRecoverTimeout = 200 * time.Millisecond
+)
+
+// shimSignals returns the Signaler for a task whose wrapper (unshare) has the
+// given pid: it signals the shim's process group, which holds the shim and
+// the task but not the wrapper (see process.ShimGroup). A shim from before
+// the shim led its own group is signalled through the wrapper's group, as
+// before.
+func shimSignals(wrapper int, timeout time.Duration, l hclog.Logger) process.Signaler {
+	group, err := process.ShimGroup(wrapper, timeout)
+	switch {
+	case err == nil:
+		return process.Signals(group)
+	case l == nil:
+	case errors.Is(err, process.ErrWrapperExited):
+		// a task that has already exited, e.g. one recovered after it ended
+		l.Debug("no shim process group: the task's wrapper has exited", "error", err)
+	default:
+		l.Warn("signalling the wrapper's process group: a signal that kills unshare leaves the task running outside the driver", "error", err)
+	}
+	return process.Signals(wrapper)
+}
+
 // Recover an ExecTwo, an already running instance of the execc2 driver.
 func Recover(pid int, env *Environment, l hclog.Logger) ExecTwo {
 	return &exe{
@@ -107,7 +137,7 @@ func Recover(pid int, env *Environment, l hclog.Logger) ExecTwo {
 		env:     env,
 		opts:    nil, // already started, not used now
 		waiter:  process.WaitPID(pid, env.TaskDir).Wait(),
-		signals: process.Signals(pid),
+		signals: shimSignals(pid, shimGroupRecoverTimeout, l),
 		cpu:     new(resources.TrackCPU),
 		logger:  l,
 	}
@@ -192,7 +222,7 @@ func (e *exe) Start(ctx context.Context) error {
 
 	// attach to the underlying unix process
 	e.pid = cmd.Process.Pid
-	e.signals = process.Signals(cmd.Process.Pid)
+	e.signals = shimSignals(cmd.Process.Pid, shimGroupStartTimeout, e.logger)
 
 	// close the pipe file descriptors after the process exits
 	inner := process.WaitProc(cmd.Process).Wait()
