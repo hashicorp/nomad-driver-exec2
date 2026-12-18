@@ -2,7 +2,7 @@
 
 BUG FIXES:
 
-* Fixed a bug where signalling a task (`nomad alloc signal`, or a template with `change_mode = "signal"`) killed the task's `unshare` wrapper: a root task was killed and restarted, and a non-root task kept running outside the driver while Nomad started another copy. Signals now go to the shim's process group only. [[GH-XXX](https://github.com/hashicorp/nomad-driver-exec2/pull/XXX)]
+* Fixed a bug where signalling a task (`nomad alloc signal`, or a template with `change_mode = "signal"`) killed the task's `unshare` wrapper: a root task was killed and restarted, and a non-root task kept running outside the driver while Nomad started another copy. Signals now go to the shim's process group only. [[GH-132](https://github.com/hashicorp/nomad-driver-exec2/pull/132)]
 
 SECURITY:
 
