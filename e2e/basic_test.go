@@ -324,6 +324,28 @@ func TestBasic_Ignore(t *testing.T) {
 	must.StrContains(t, stopOutput, `finished with status "complete"`)
 }
 
+func TestBasic_SignalReload(t *testing.T) {
+	ctx := setup(t)
+	defer purge(t, ctx, "sighup")()
+
+	_ = run(t, ctx, "nomad", "job", "run", "./jobs/sighup.hcl")
+	statusOutput := run(t, ctx, "nomad", "job", "status", "sighup")
+	alloc := allocFromJobStatus(t, statusOutput)
+	must.StrContains(t, logs(t, ctx, alloc), "ready")
+
+	// a signal the task handles reaches the task and nothing else: the task
+	// stays running, in place, and sees every signal
+	for range 2 {
+		_ = run(t, ctx, "nomad", "alloc", "signal", "-s", "SIGHUP", alloc)
+		time.Sleep(time.Second)
+	}
+	must.StrContains(t, logs(t, ctx, alloc), "hup 2")
+
+	allocStatus := run(t, ctx, "nomad", "alloc", "status", alloc)
+	must.StrNotContains(t, allocStatus, "Terminated")
+	must.RegexMatch(t, runningRe, run(t, ctx, "nomad", "job", "status", "sighup"))
+}
+
 func TestBasic_Resources(t *testing.T) {
 	ctx := setup(t)
 	defer purge(t, ctx, "resources")()
